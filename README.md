@@ -8,7 +8,7 @@ the transition with a different bus sequence that avoids both. Details: [docs/ho
 
 ## Requirements
 
-- NVIDIA nForce2 northbridge, PCI ID `10DE:01E0`. The driver refuses any other.
+- NVIDIA nForce2 Ultra 400 northbridge, PCI ID `10DE:01E0`. The driver refuses any other.
 - Mobile AMD K7 processor.
 - Windows XP, 32-bit.
 
