@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: GPL-2.0-only
+# fidchg.exe - WDK 7.1, Windows XP x86 free build environment.
+# Links to the system msvcrt.dll (present on every Windows XP).
+TARGETNAME=fidchg
+TARGETTYPE=PROGRAM
+TARGETPATH=obj
+
+UMTYPE=console
+UMENTRY=main
+USE_MSVCRT=1
+
+INCLUDES=..\common
+SOURCES=main.c
+
+TARGETLIBS=$(SDK_LIB_PATH)\kernel32.lib \
+           $(SDK_LIB_PATH)\advapi32.lib
+
+MSC_WARNING_LEVEL=/W4 /WX

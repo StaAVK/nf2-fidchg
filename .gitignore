@@ -1,0 +1,11 @@
+# Build output
+bin/
+objfre_*/
+objchk_*/
+build*.log
+build*.wrn
+build*.err
+*.sys
+*.exe
+*.obj
+*.pdb

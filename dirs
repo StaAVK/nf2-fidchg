@@ -1,0 +1,3 @@
+# SPDX-License-Identifier: GPL-2.0-only
+# WDK 7.1 build root: "build -cZ" here builds the driver and the utility.
+DIRS=driver app

@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: GPL-2.0-only
+# fidchg.sys - WDK 7.1, Windows XP x86 free build environment.
+TARGETNAME=fidchg
+TARGETTYPE=DRIVER
+TARGETPATH=obj
+
+INCLUDES=..\common
+SOURCES=fidchg.c
+
+# KfRaiseIrql/KfLowerIrql are exported by hal.dll on x86.
+TARGETLIBS=$(DDK_LIB_PATH)\hal.lib
+
+MSC_WARNING_LEVEL=/W4 /WX
