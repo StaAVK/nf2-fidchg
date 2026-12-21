@@ -25,15 +25,6 @@ fidchg set 7.5     switch to 7.5x
 
 The driver is loaded for the duration of the command only. Details: [docs/usage.md](docs/usage.md).
 
-## Warnings
-
-`fidchg` does not change the core voltage. A multiplier above the boot one runs at the boot voltage and may be
-unstable.
-
-A failed transition hangs the system; recovery is a reset or a power cycle.
-
-Error messages: [docs/troubleshooting.md](docs/troubleshooting.md).
-
 ## Building
 
 WDK 7.1: [docs/build.md](docs/build.md).
