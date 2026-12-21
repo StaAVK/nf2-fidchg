@@ -23,7 +23,7 @@ fidchg status      CPU, northbridge, clock and allowed multipliers
 fidchg set 7.5     switch to 7.5x
 ```
 
-The driver is loaded for the duration of the command only. Details: [docs/usage.md](docs/usage.md).
+Details: [docs/usage.md](docs/usage.md).
 
 ## Building
 
