@@ -1,0 +1,107 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 794" width="880" height="794" role="img" aria-labelledby="title desc">
+<title id="title">Queues during the fidchg sequence</title>
+<desc id="desc">Four writes to port 84h and a 4-byte FID_Change each put one dword into the data queue and take one. The CPU's own FID_Change is dropped before the queues, so later writes get their own data.</desc>
+<style>text{font-family:"Segoe UI",Helvetica,Arial,sans-serif;fill:#1f2933}
+.T{font-size:18px;font-weight:600}.h{font-size:15px;font-weight:600}.t{font-size:14px;fill:#46525e}.l{font-size:14px;font-weight:600}
+.c{font-size:12px;font-weight:600}.s{font-size:11px;fill:#46525e}.w{font-size:13px;font-weight:600;fill:#a33a00}.g{font-size:13px;font-weight:600;fill:#1b6e3c}
+.p{fill:#f6f8fa;stroke:#d0d7de}.cmd{fill:#fff;stroke:#57606a;stroke-width:1.5}.d{fill:#cfe3fa;stroke:#2f6fb5;stroke-width:1.5}
+.x{fill:#ffd9bd;stroke:#c2500a;stroke-width:1.5}.f{fill:#cdebd6;stroke:#1b7f43;stroke-width:1.5}.F{fill:#cdebd6;stroke:#1b7f43;stroke-width:3.5}
+.e{fill:none;stroke:#9aa4ae;stroke-dasharray:4 4}.lk{stroke:#57606a;stroke-width:1.5}.lb{stroke:#c2500a;stroke-width:1.5}.br{fill:none;stroke:#c2500a;stroke-width:1.5}.bg{fill:none;stroke:#1b7f43;stroke-width:1.5}</style>
+<defs><marker id="ok" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" fill="#57606a"/></marker><marker id="bad" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" fill="#c2500a"/></marker></defs>
+<rect width="880" height="794" fill="#fff"/>
+<text x="12" y="28" class="T" text-anchor="start">fidchg sequence: the queues stay in step</text>
+<text x="12" y="51" class="t" text-anchor="start">Both queues are read from the left. An arrow shows the dword that a command takes.</text>
+<rect x="10" y="66" width="860" height="236" rx="6" class="p"/>
+<text x="24" y="92" class="h" text-anchor="start">Steps 2–3. The driver writes the FID four times, then sends a 4-byte FID_Change</text>
+<text x="24" y="113" class="t" text-anchor="start">Every command declares one dword and has one dword in the data queue.</text>
+<text x="24" y="153" class="l" text-anchor="start">Command queue</text>
+<text x="24" y="225" class="l" text-anchor="start">Data queue</text>
+<rect x="172" y="128" width="78" height="40" rx="4" class="cmd"/>
+<text x="211" y="145" class="c" text-anchor="middle">write 84h</text>
+<text x="211" y="161" class="s" text-anchor="middle">1 dword</text>
+<line x1="211.0" y1="168" x2="211.0" y2="193" class="lk" marker-end="url(#ok)"/>
+<rect x="172" y="200" width="78" height="40" rx="4" class="F"/>
+<text x="211" y="225" class="c" text-anchor="middle">FID</text>
+<rect x="258" y="128" width="78" height="40" rx="4" class="cmd"/>
+<text x="297" y="145" class="c" text-anchor="middle">write 84h</text>
+<text x="297" y="161" class="s" text-anchor="middle">1 dword</text>
+<line x1="297.0" y1="168" x2="297.0" y2="193" class="lk" marker-end="url(#ok)"/>
+<rect x="258" y="200" width="78" height="40" rx="4" class="f"/>
+<text x="297" y="225" class="c" text-anchor="middle">FID</text>
+<rect x="344" y="128" width="78" height="40" rx="4" class="cmd"/>
+<text x="383" y="145" class="c" text-anchor="middle">write 84h</text>
+<text x="383" y="161" class="s" text-anchor="middle">1 dword</text>
+<line x1="383.0" y1="168" x2="383.0" y2="193" class="lk" marker-end="url(#ok)"/>
+<rect x="344" y="200" width="78" height="40" rx="4" class="f"/>
+<text x="383" y="225" class="c" text-anchor="middle">FID</text>
+<rect x="430" y="128" width="78" height="40" rx="4" class="cmd"/>
+<text x="469" y="145" class="c" text-anchor="middle">write 84h</text>
+<text x="469" y="161" class="s" text-anchor="middle">1 dword</text>
+<line x1="469.0" y1="168" x2="469.0" y2="193" class="lk" marker-end="url(#ok)"/>
+<rect x="430" y="200" width="78" height="40" rx="4" class="f"/>
+<text x="469" y="225" class="c" text-anchor="middle">FID</text>
+<rect x="516" y="128" width="78" height="40" rx="4" class="cmd"/>
+<text x="555" y="145" class="c" text-anchor="middle">FID_Change</text>
+<text x="555" y="161" class="s" text-anchor="middle">1 dword</text>
+<line x1="555.0" y1="168" x2="555.0" y2="193" class="lk" marker-end="url(#ok)"/>
+<rect x="516" y="200" width="78" height="40" rx="4" class="d"/>
+<text x="555" y="225" class="c" text-anchor="middle">0007_0002</text>
+<path d="M211.0 244v18h18" class="bg"/>
+<text x="235" y="267" class="g" text-anchor="start">The northbridge takes the FID for the transition from the fourth-last write before FID_Change.</text>
+<text x="235" y="286" class="g" text-anchor="start">This does not shift the queue.</text>
+<rect x="10" y="314" width="860" height="250" rx="6" class="p"/>
+<text x="24" y="340" class="h" text-anchor="start">Steps 4–5. The CPU sends its own 8-byte FID_Change</text>
+<text x="24" y="361" class="t" text-anchor="start">Bit 0 of UpperAddr is clear, so the cycle goes to an address below 4 GB. Nothing enters the queues.</text>
+<text x="24" y="401" class="l" text-anchor="start">CPU cycle</text>
+<rect x="172" y="376" width="250" height="40" rx="4" class="cmd"/>
+<text x="297" y="393" class="c" text-anchor="middle">FID_Change</text>
+<text x="297" y="409" class="s" text-anchor="middle">8 bytes, address below 4 GB</text>
+<line x1="426" y1="396" x2="492" y2="396" class="lb" marker-end="url(#bad)"/>
+<text x="502" y="401" class="w" text-anchor="start">not decoded by the northbridge, dropped</text>
+<text x="24" y="463" class="l" text-anchor="start">Command queue</text>
+<rect x="172" y="438" width="78" height="40" rx="4" class="e"/>
+<text x="211" y="463" class="c" text-anchor="middle">empty</text>
+<text x="24" y="519" class="l" text-anchor="start">Data queue</text>
+<rect x="172" y="494" width="78" height="40" rx="4" class="e"/>
+<text x="211" y="519" class="c" text-anchor="middle">empty</text>
+<rect x="10" y="576" width="860" height="206" rx="6" class="p"/>
+<text x="24" y="602" class="h" text-anchor="start">After step 6. The next writes: A, B, C, D, E</text>
+<text x="24" y="623" class="t" text-anchor="start">Each command takes its own data: lag 0.</text>
+<text x="24" y="663" class="l" text-anchor="start">Command queue</text>
+<text x="24" y="735" class="l" text-anchor="start">Data queue</text>
+<rect x="172" y="638" width="78" height="40" rx="4" class="cmd"/>
+<text x="211" y="655" class="c" text-anchor="middle">write A</text>
+<text x="211" y="671" class="s" text-anchor="middle">1 dword</text>
+<line x1="211.0" y1="678" x2="211.0" y2="703" class="lk" marker-end="url(#ok)"/>
+<rect x="172" y="710" width="78" height="40" rx="4" class="d"/>
+<text x="211" y="735" class="c" text-anchor="middle">data A</text>
+<text x="211" y="768" class="g" text-anchor="middle">correct</text>
+<rect x="258" y="638" width="78" height="40" rx="4" class="cmd"/>
+<text x="297" y="655" class="c" text-anchor="middle">write B</text>
+<text x="297" y="671" class="s" text-anchor="middle">1 dword</text>
+<line x1="297.0" y1="678" x2="297.0" y2="703" class="lk" marker-end="url(#ok)"/>
+<rect x="258" y="710" width="78" height="40" rx="4" class="d"/>
+<text x="297" y="735" class="c" text-anchor="middle">data B</text>
+<text x="297" y="768" class="g" text-anchor="middle">correct</text>
+<rect x="344" y="638" width="78" height="40" rx="4" class="cmd"/>
+<text x="383" y="655" class="c" text-anchor="middle">write C</text>
+<text x="383" y="671" class="s" text-anchor="middle">1 dword</text>
+<line x1="383.0" y1="678" x2="383.0" y2="703" class="lk" marker-end="url(#ok)"/>
+<rect x="344" y="710" width="78" height="40" rx="4" class="d"/>
+<text x="383" y="735" class="c" text-anchor="middle">data C</text>
+<text x="383" y="768" class="g" text-anchor="middle">correct</text>
+<rect x="430" y="638" width="78" height="40" rx="4" class="cmd"/>
+<text x="469" y="655" class="c" text-anchor="middle">write D</text>
+<text x="469" y="671" class="s" text-anchor="middle">1 dword</text>
+<line x1="469.0" y1="678" x2="469.0" y2="703" class="lk" marker-end="url(#ok)"/>
+<rect x="430" y="710" width="78" height="40" rx="4" class="d"/>
+<text x="469" y="735" class="c" text-anchor="middle">data D</text>
+<text x="469" y="768" class="g" text-anchor="middle">correct</text>
+<rect x="516" y="638" width="78" height="40" rx="4" class="cmd"/>
+<text x="555" y="655" class="c" text-anchor="middle">write E</text>
+<text x="555" y="671" class="s" text-anchor="middle">1 dword</text>
+<line x1="555.0" y1="678" x2="555.0" y2="703" class="lk" marker-end="url(#ok)"/>
+<rect x="516" y="710" width="78" height="40" rx="4" class="d"/>
+<text x="555" y="735" class="c" text-anchor="middle">data E</text>
+<text x="555" y="768" class="g" text-anchor="middle">correct</text>
+</svg>

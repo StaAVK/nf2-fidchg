@@ -45,6 +45,10 @@ queue. FID_Change is the only special cycle that is eight bytes long. For it the
 block, four dwords, into the data queue, while its command declares one dword. The south bridge takes one
 dword; the other three stay in the queue ahead of the data of every later write.
 
+![Command and data queues during the standard FID transition](images/queue-standard.svg)
+
+The figures on this page follow this model. For clarity they show several writes waiting at once.
+
 ## fidchg sequence
 
 Approach:
@@ -65,6 +69,10 @@ Steps 2–6 run with interrupts disabled, without pauses:
 | 4 | Clear bit 0 of MSR `C001_0104` (UpperAddr) | Move the CPU's special cycles below 4 GB, where the northbridge does not decode them. The CPU's own FID_Change in step 5 is dropped there. |
 | 5 | Write MSR `C001_0041` (FIDVID_CTL): FID, FIDC = 1, SGTC | The CPU switches its multiplier. The northbridge, started in step 3, disconnects and reconnects it. |
 | 6 | Restore MSR `C001_0104` (UpperAddr) | Special cycles and I/O cycles go to the northbridge again. |
+
+The same queues during this sequence:
+
+![Command and data queues during the fidchg sequence](images/queue-fidchg.svg)
 
 ### Step 2: FID for the northbridge
 

@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 712" width="880" height="712" role="img" aria-labelledby="title desc">
+<title id="title">Queues during the standard FID transition</title>
+<desc id="desc">The 8-byte FID_Change puts four dwords into the data queue but its command takes one. Three extra dwords stay, and every later write gets the data of the write made three writes earlier.</desc>
+<style>text{font-family:"Segoe UI",Helvetica,Arial,sans-serif;fill:#1f2933}
+.T{font-size:18px;font-weight:600}.h{font-size:15px;font-weight:600}.t{font-size:14px;fill:#46525e}.l{font-size:14px;font-weight:600}
+.c{font-size:12px;font-weight:600}.s{font-size:11px;fill:#46525e}.w{font-size:13px;font-weight:600;fill:#a33a00}.g{font-size:13px;font-weight:600;fill:#1b6e3c}
+.p{fill:#f6f8fa;stroke:#d0d7de}.cmd{fill:#fff;stroke:#57606a;stroke-width:1.5}.d{fill:#cfe3fa;stroke:#2f6fb5;stroke-width:1.5}
+.x{fill:#ffd9bd;stroke:#c2500a;stroke-width:1.5}.f{fill:#cdebd6;stroke:#1b7f43;stroke-width:1.5}.F{fill:#cdebd6;stroke:#1b7f43;stroke-width:3.5}
+.e{fill:none;stroke:#9aa4ae;stroke-dasharray:4 4}.lk{stroke:#57606a;stroke-width:1.5}.lb{stroke:#c2500a;stroke-width:1.5}.br{fill:none;stroke:#c2500a;stroke-width:1.5}.bg{fill:none;stroke:#1b7f43;stroke-width:1.5}</style>
+<defs><marker id="ok" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" fill="#57606a"/></marker><marker id="bad" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8z" fill="#c2500a"/></marker></defs>
+<rect width="880" height="712" fill="#fff"/>
+<text x="12" y="28" class="T" text-anchor="start">Standard FID transition: the queues go out of step</text>
+<text x="12" y="51" class="t" text-anchor="start">Both queues are read from the left. An arrow shows the dword that a command takes.</text>
+<rect x="10" y="66" width="860" height="186" rx="6" class="p"/>
+<text x="24" y="92" class="h" text-anchor="start">1. The CPU sends its 8-byte FID_Change</text>
+<text x="24" y="113" class="t" text-anchor="start">The command declares one dword. The northbridge puts four dwords into the data queue.</text>
+<text x="24" y="153" class="l" text-anchor="start">Command queue</text>
+<text x="24" y="225" class="l" text-anchor="start">Data queue</text>
+<rect x="172" y="128" width="78" height="40" rx="4" class="cmd"/>
+<text x="211" y="145" class="c" text-anchor="middle">FID_Change</text>
+<text x="211" y="161" class="s" text-anchor="middle">1 dword</text>
+<line x1="211.0" y1="168" x2="211.0" y2="193" class="lk" marker-end="url(#ok)"/>
+<rect x="172" y="200" width="78" height="40" rx="4" class="d"/>
+<text x="211" y="225" class="c" text-anchor="middle">FID_Change</text>
+<rect x="258" y="200" width="78" height="40" rx="4" class="x"/>
+<text x="297" y="225" class="c" text-anchor="middle">extra 1</text>
+<rect x="344" y="200" width="78" height="40" rx="4" class="x"/>
+<text x="383" y="225" class="c" text-anchor="middle">extra 2</text>
+<rect x="430" y="200" width="78" height="40" rx="4" class="x"/>
+<text x="469" y="225" class="c" text-anchor="middle">extra 3</text>
+<rect x="10" y="264" width="860" height="212" rx="6" class="p"/>
+<text x="24" y="290" class="h" text-anchor="start">2. The south bridge has taken the command and one dword</text>
+<text x="24" y="311" class="t" text-anchor="start">The command queue is empty, the data queue is not.</text>
+<text x="24" y="351" class="l" text-anchor="start">Command queue</text>
+<text x="24" y="423" class="l" text-anchor="start">Data queue</text>
+<rect x="172" y="326" width="78" height="40" rx="4" class="e"/>
+<text x="211" y="351" class="c" text-anchor="middle">empty</text>
+<rect x="172" y="398" width="78" height="40" rx="4" class="x"/>
+<text x="211" y="423" class="c" text-anchor="middle">extra 1</text>
+<rect x="258" y="398" width="78" height="40" rx="4" class="x"/>
+<text x="297" y="423" class="c" text-anchor="middle">extra 2</text>
+<rect x="344" y="398" width="78" height="40" rx="4" class="x"/>
+<text x="383" y="423" class="c" text-anchor="middle">extra 3</text>
+<path d="M172 443v7H422v-7" class="br"/>
+<text x="297" y="467" class="w" text-anchor="middle">three dwords without a command</text>
+<rect x="10" y="488" width="860" height="212" rx="6" class="p"/>
+<text x="24" y="514" class="h" text-anchor="start">3. The next writes: A, B, C, D, E</text>
+<text x="24" y="535" class="t" text-anchor="start">Each command takes one dword from the head of the data queue. Write D gets the data of A: lag 3.</text>
+<text x="24" y="575" class="l" text-anchor="start">Command queue</text>
+<text x="24" y="647" class="l" text-anchor="start">Data queue</text>
+<rect x="172" y="550" width="78" height="40" rx="4" class="cmd"/>
+<text x="211" y="567" class="c" text-anchor="middle">write A</text>
+<text x="211" y="583" class="s" text-anchor="middle">1 dword</text>
+<line x1="211.0" y1="590" x2="211.0" y2="615" class="lb" marker-end="url(#bad)"/>
+<text x="211" y="680" class="w" text-anchor="middle">needs A</text>
+<rect x="258" y="550" width="78" height="40" rx="4" class="cmd"/>
+<text x="297" y="567" class="c" text-anchor="middle">write B</text>
+<text x="297" y="583" class="s" text-anchor="middle">1 dword</text>
+<line x1="297.0" y1="590" x2="297.0" y2="615" class="lb" marker-end="url(#bad)"/>
+<text x="297" y="680" class="w" text-anchor="middle">needs B</text>
+<rect x="344" y="550" width="78" height="40" rx="4" class="cmd"/>
+<text x="383" y="567" class="c" text-anchor="middle">write C</text>
+<text x="383" y="583" class="s" text-anchor="middle">1 dword</text>
+<line x1="383.0" y1="590" x2="383.0" y2="615" class="lb" marker-end="url(#bad)"/>
+<text x="383" y="680" class="w" text-anchor="middle">needs C</text>
+<rect x="430" y="550" width="78" height="40" rx="4" class="cmd"/>
+<text x="469" y="567" class="c" text-anchor="middle">write D</text>
+<text x="469" y="583" class="s" text-anchor="middle">1 dword</text>
+<line x1="469.0" y1="590" x2="469.0" y2="615" class="lb" marker-end="url(#bad)"/>
+<text x="469" y="680" class="w" text-anchor="middle">needs D</text>
+<rect x="516" y="550" width="78" height="40" rx="4" class="cmd"/>
+<text x="555" y="567" class="c" text-anchor="middle">write E</text>
+<text x="555" y="583" class="s" text-anchor="middle">1 dword</text>
+<line x1="555.0" y1="590" x2="555.0" y2="615" class="lb" marker-end="url(#bad)"/>
+<text x="555" y="680" class="w" text-anchor="middle">needs E</text>
+<rect x="172" y="622" width="78" height="40" rx="4" class="x"/>
+<text x="211" y="647" class="c" text-anchor="middle">extra 1</text>
+<rect x="258" y="622" width="78" height="40" rx="4" class="x"/>
+<text x="297" y="647" class="c" text-anchor="middle">extra 2</text>
+<rect x="344" y="622" width="78" height="40" rx="4" class="x"/>
+<text x="383" y="647" class="c" text-anchor="middle">extra 3</text>
+<rect x="430" y="622" width="78" height="40" rx="4" class="d"/>
+<text x="469" y="647" class="c" text-anchor="middle">data A</text>
+<rect x="516" y="622" width="78" height="40" rx="4" class="d"/>
+<text x="555" y="647" class="c" text-anchor="middle">data B</text>
+<rect x="602" y="622" width="78" height="40" rx="4" class="d"/>
+<text x="641" y="647" class="c" text-anchor="middle">data C</text>
+<rect x="688" y="622" width="78" height="40" rx="4" class="d"/>
+<text x="727" y="647" class="c" text-anchor="middle">data D</text>
+<rect x="774" y="622" width="78" height="40" rx="4" class="d"/>
+<text x="813" y="647" class="c" text-anchor="middle">data E</text>
+<path d="M602 667v7H852v-7" class="br"/>
+<text x="727" y="691" class="w" text-anchor="middle">still three dwords too many</text>
+</svg>
