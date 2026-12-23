@@ -39,11 +39,8 @@ changes: signature and name stay the same.
 - The update fits one core only. The driver has one for each core in the table below and selects it by the
   signature (CPUID 1 EAX).
 - Step 1 always comes first. As soon as CPUID reports multiplier control, other programs start reading `C001_0042`.
-  If it were still locked, that read would raise #GP and could crash Windows.
 - Without the update `fidchg` still works, but other programs may not handle a multiplier change correctly. For
   example, CPU-Z keeps showing the boot multiplier and calculates a wrong bus clock.
-
-Both changes stay after `fidchg` exits and are lost at a reset or power-off. Nothing is written permanently.
 
 ## Tested processors
 
