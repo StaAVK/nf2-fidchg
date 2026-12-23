@@ -45,20 +45,32 @@
  * They do not report FID control in CPUID, answer any access to C001_0041 and
  * C001_0042 with #GP and cut a requested FID down to MaxFID. Two bits of the
  * debug MSR C001_1014 override this: bit 4 opens the two MSRs, bit 3 turns the
- * MaxFID limit off (the MaxFID field itself does not change). The driver sets
- * both only around its own accesses, with interrupts off, and then puts the old
- * value back. The CPU keeps its multiplier after that, also above MaxFID, and
- * other programs see it locked as before.
+ * MaxFID limit off (the MaxFID field itself does not change).
  *
- * If C001_0042 is open already, C001_1014 is only read: bit 3 may have been set
- * by someone else, and then MaxFID is not the limit.
+ * For other programs the core is made to look like one with FID control. The
+ * driver has a microcode update for it, one per core (ucode.h), which changes
+ * the answer of CPUID 8000_0007. The two bits are set first and stay set: a
+ * program that believes CPUID reads C001_0042, and that must not raise #GP.
+ * Both remain after the driver is unloaded, until the CPU is reset. The driver
+ * loads the update when it starts and, after a reset it did not see (standby),
+ * on the next request.
+ *
+ * Without an update for the core, or if another one is loaded already, the bits
+ * are set only around the driver's own accesses and then put back: the
+ * multiplier can be changed, but other programs see the core locked as before.
+ *
+ * If C001_0042 is open without the driver's help, C001_1014 is only read: bit 3
+ * may have been set by someone else, and then MaxFID is not the limit.
  */
 
 #include <ntddk.h>
 #include "kcompat.h"
 #include "fidchg_ioctl.h"
 #include "fid_tables.h"
+#include "ucode.h"
 
+#define MSR_PATCH_LEVEL  0x0000008BUL    /* PatchId of the loaded microcode update, 0 = none */
+#define MSR_PATCH_LOADER 0xC0010020UL    /* write the linear address of an update: load it */
 #define MSR_FIDVID_CTL   0xC0010041UL
 #define MSR_FIDVID_STAT  0xC0010042UL
 #define MSR_SPECCYCBASE  0xC0010103UL
@@ -89,8 +101,15 @@
 #define PD_ENTRIES       0x400
 #define PDE_LARGE_UC     0x9BUL          /* present, writable, PWT, PCD, 4 MB page */
 
+#define UCODE_TAG        'cdiF'
+
+C_ASSERT(sizeof(FIDCHG_UCODE) == 960);
+C_ASSERT(FIELD_OFFSET(FIDCHG_STATUS, FidAccess) == FIDCHG_STATUS_V1_SIZE);
+
 static PDEVICE_OBJECT g_DevObj;
-static unsigned long  g_FidAccess;    /* FIDCHG_FID_*, found when the driver loaded */
+static KMUTEX         g_Lock;         /* one request at a time */
+static unsigned long  g_FidAccess;    /* FIDCHG_FID_*, set by PrepareCpu */
+static unsigned long  g_Ucode;        /* FIDCHG_UCODE_*, set by PrepareCpu */
 static int            g_NoMax;        /* the MaxFID limit does not apply: bit 3 of C001_1014 */
 static unsigned long  g_ArmMode;      /* FIDCHG_ARM_* */
 static PVOID          g_ArmVa;        /* FIDCHG_ARM_MAPPED: uncached mapping of the arm page */
@@ -133,29 +152,87 @@ static void FillCpuid(FIDCHG_STATUS *s)
     }
 }
 
-/*
- * How to get to the FID MSRs of this CPU. CPUID alone is not trusted: C001_0042
- * must really be readable. If it is not, C001_1014 is tried once: both bits must
- * hold and C001_0042 must become readable. A #GP is expected only here, at
- * PASSIVE_LEVEL; later accesses rely on the result.
- */
-static unsigned long FindFidAccess(const FIDCHG_STATUS *cpu)
+/* PatchId of the microcode update in the CPU, 0 = none. */
+static unsigned long UcodeLevel(void)
 {
-    volatile unsigned long saved = 0, access = FIDCHG_FID_NONE;
-    volatile int written = 0;
+    volatile unsigned long id = 0;
 
+    __try {
+        id = (unsigned long)kc_rdmsr(MSR_PATCH_LEVEL);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        id = 0;
+    }
+    return id;
+}
+
+/*
+ * Loads the update for this core. Only when the FID MSRs are open to every
+ * program: from then on CPUID says that they can be read.
+ */
+static unsigned long UcodeLoad(const FIDCHG_UCODE *u)
+{
+    FIDCHG_UCODE *copy;
+    unsigned long c[4];
+    unsigned long level = UcodeLevel();
+
+    if (level == u->PatchId)
+        return FIDCHG_UCODE_LOADED;
+    if (level != 0)
+        return FIDCHG_UCODE_BUSY;
+
+    /* A page of its own, so the update does not cross a page boundary. */
+    copy = (FIDCHG_UCODE *)ExAllocatePoolWithTag(NonPagedPool, PAGE_SIZE, UCODE_TAG);
+    if (!copy)
+        return FIDCHG_UCODE_FAILED;
+    *copy = *u;
+    __try {
+        kc_wrmsr(MSR_PATCH_LOADER, (unsigned long)(ULONG_PTR)copy);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        NOTHING;    /* refused; the level below shows it */
+    }
+    ExFreePoolWithTag(copy, UCODE_TAG);     /* the CPU has its own copy */
+
+    if (UcodeLevel() != u->PatchId)
+        return FIDCHG_UCODE_FAILED;
+    kc_cpuid(0x80000007UL, c);
+    return (c[3] & 0x2) ? FIDCHG_UCODE_LOADED : FIDCHG_UCODE_FAILED;
+}
+
+/*
+ * Finds out how to get to the FID MSRs of this CPU and, on a locked core, loads
+ * the microcode update for it. Sets g_FidAccess, g_NoMax and g_Ucode.
+ *
+ * CPUID alone is not trusted: C001_0042 must really be readable. If it is not,
+ * C001_1014 is tried: both bits must hold and C001_0042 must become readable.
+ * A #GP is expected only here and in UcodeLoad, at PASSIVE_LEVEL; later accesses
+ * rely on the result. Runs when the driver loads and before every request: after
+ * standby the CPU has lost both the bits and the update.
+ */
+static void PrepareCpu(const FIDCHG_STATUS *cpu)
+{
+    const FIDCHG_UCODE *u;
+    volatile unsigned long saved = 0;
+    volatile int written = 0, open = 0;
+
+    g_FidAccess = FIDCHG_FID_NONE;
+    g_Ucode     = FIDCHG_UCODE_NONE;
+    g_NoMax     = 0;
     if (!FidchgIsK7(cpu))
-        return FIDCHG_FID_NONE;
-    if (cpu->Cpuid8007Edx & 0x2) {
+        return;
+
+    u = FidchgUcodeFor(cpu->Cpuid1Eax);
+    if ((cpu->Cpuid8007Edx & 0x2) && !(u && UcodeLevel() == u->PatchId)) {
         __try {
             (void)kc_rdmsr(MSR_FIDVID_STAT);
-            access = FIDCHG_FID_NATIVE;
+            open = 1;
             g_NoMax = ((unsigned long)kc_rdmsr_debug(MSR_MOBILDEBUG) & MOBILDEBUG_NOMAX) != 0;
         } __except (EXCEPTION_EXECUTE_HANDLER) {
-            g_NoMax = 0;    /* C001_0042 or C001_1014 is not there; access tells which */
+            g_NoMax = 0;    /* C001_0042 or C001_1014 is not there; open tells which */
         }
-        if (access == FIDCHG_FID_NATIVE)
-            return access;
+        if (open) {
+            g_FidAccess = FIDCHG_FID_NATIVE;
+            return;
+        }
     }
 
     __try {
@@ -164,18 +241,21 @@ static unsigned long FindFidAccess(const FIDCHG_STATUS *cpu)
         written = 1;
         if (((unsigned long)kc_rdmsr_debug(MSR_MOBILDEBUG) & MOBILDEBUG_OPEN) == MOBILDEBUG_OPEN) {
             (void)kc_rdmsr(MSR_FIDVID_STAT);
-            access = FIDCHG_FID_DEBUG;
+            open = 1;
         }
     } __except (EXCEPTION_EXECUTE_HANDLER) {
-        access = FIDCHG_FID_NONE;
+        open = 0;
     }
-    if (written)
+    if (open) {
+        g_FidAccess = FIDCHG_FID_DEBUG;
+        g_NoMax     = 1;
+        g_Ucode     = u ? UcodeLoad(u) : FIDCHG_UCODE_NO_CORE;
+    }
+    if (written && g_Ucode != FIDCHG_UCODE_LOADED)
         kc_wrmsr_debug(MSR_MOBILDEBUG, saved);
-    g_NoMax = (access == FIDCHG_FID_DEBUG);
-    return access;
 }
 
-/* Puts C001_1014 back; nothing to do on a CPU with FID control. */
+/* Puts C001_1014 back to what it was; nothing to do on a CPU with FID control. */
 static void FidClose(unsigned long saved)
 {
     if (g_FidAccess == FIDCHG_FID_DEBUG)
@@ -229,7 +309,10 @@ static void FillStatus(FIDCHG_STATUS *s)
     s->ArmPhysHi    = (unsigned long)(g_ArmPhys >> 32);
 
     FillCpuid(s);
+    PrepareCpu(s);
+    FillCpuid(s);               /* the update changes 8000_0007 */
     s->FidAccess = g_FidAccess;
+    s->Ucode     = g_Ucode;
     if (!FidchgCpuOk(s))
         return;     /* the MSRs below may not exist: reading them would raise #GP */
     if (!ReadFidVidStatus(&m)) {
@@ -437,11 +520,17 @@ static NTSTATUS NTAPI DispDeviceControl(PDEVICE_OBJECT dev, PIRP irp)
 
     UNREFERENCED_PARAMETER(dev);
 
+    /* Several programs may have the device open. */
+    KeWaitForSingleObject(&g_Lock, Executive, KernelMode, FALSE, NULL);
+
     switch (sp->Parameters.DeviceIoControl.IoControlCode) {
     case IOCTL_FIDCHG_STATUS:
-        if (outLen >= sizeof(FIDCHG_STATUS)) {
-            FillStatus((FIDCHG_STATUS *)buf);
-            info = sizeof(FIDCHG_STATUS);
+        if (outLen >= FIDCHG_STATUS_V1_SIZE) {
+            FIDCHG_STATUS st;
+
+            FillStatus(&st);
+            info = outLen < sizeof(st) ? FIDCHG_STATUS_V1_SIZE : sizeof(st);
+            RtlCopyMemory(buf, &st, info);
             status = STATUS_SUCCESS;
         } else {
             status = STATUS_BUFFER_TOO_SMALL;
@@ -475,12 +564,15 @@ static NTSTATUS NTAPI DispDeviceControl(PDEVICE_OBJECT dev, PIRP irp)
         break;
     }
 
+    KeReleaseMutex(&g_Lock, FALSE);
+
     irp->IoStatus.Status = status;
     irp->IoStatus.Information = info;
     IoCompleteRequest(irp, IO_NO_INCREMENT);
     return status;
 }
 
+/* The microcode update and the bits of C001_1014 stay: programs may rely on what CPUID told them. */
 static VOID NTAPI DriverUnload(PDRIVER_OBJECT drv)
 {
     UNREFERENCED_PARAMETER(drv);
@@ -502,6 +594,7 @@ NTSTATUS NTAPI DriverEntry(PDRIVER_OBJECT drv, PUNICODE_STRING reg)
 
     UNREFERENCED_PARAMETER(reg);
 
+    KeInitializeMutex(&g_Lock, 0);
     RtlInitUnicodeString(&devName, FIDCHG_NT_DEVICE_NAME);
     RtlInitUnicodeString(&g_DosName, FIDCHG_DOS_DEVICE_NAME);
 
@@ -525,7 +618,8 @@ NTSTATUS NTAPI DriverEntry(PDRIVER_OBJECT drv, PUNICODE_STRING reg)
      * MmMapIoSpace returns NULL above 4 GB without /PAE. */
     RtlZeroMemory(&cpu, sizeof(cpu));
     FillCpuid(&cpu);
-    g_FidAccess = cpu.FidAccess = FindFidAccess(&cpu);
+    PrepareCpu(&cpu);
+    cpu.FidAccess = g_FidAccess;
     if (FidchgCpuOk(&cpu)) {
         g_UpperAddr   = (unsigned long)kc_rdmsr(MSR_UPPERADDR);
         g_SpecCycBase = (unsigned long)kc_rdmsr(MSR_SPECCYCBASE);

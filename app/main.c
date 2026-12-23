@@ -195,12 +195,26 @@ static const char *ErrText(unsigned long e)
     }
 }
 
+static const char *UcodeText(unsigned long u)
+{
+    switch (u) {
+    case FIDCHG_UCODE_LOADED:  return "loaded, CPUID reports FID control until a reset";
+    case FIDCHG_UCODE_NO_CORE: return "none for this core, other programs see it locked";
+    case FIDCHG_UCODE_BUSY:    return "not loaded, another update is active";
+    case FIDCHG_UCODE_FAILED:  return "not accepted by the CPU";
+    default:                   return "not needed";
+    }
+}
+
 static int GetStatus(HANDLE h, FIDCHG_STATUS *s)
 {
     DWORD got = 0;
-    if (!DeviceIoControl(h, (DWORD)IOCTL_FIDCHG_STATUS, NULL, 0, s, sizeof(*s), &got, NULL)
-        || got < sizeof(*s)) {
+    if (!DeviceIoControl(h, (DWORD)IOCTL_FIDCHG_STATUS, NULL, 0, s, sizeof(*s), &got, NULL)) {
         printf("ERROR: STATUS ioctl %lu\n", GetLastError());
+        return 0;
+    }
+    if (got < sizeof(*s)) {
+        printf("ERROR: fidchg.sys is older than fidchg.exe\n");
         return 0;
     }
     if (s->IfaceVersion != FIDCHG_IFACE_VERSION) {
@@ -274,6 +288,9 @@ static int CmdStatus(HANDLE h)
         printf("Not supported: %s\n", ErrText(FidchgIsK7(&s) ? FIDCHG_ERR_LOCKED : FIDCHG_ERR_NOT_K7));
         return 0;
     }
+
+    if (s.FidAccess == FIDCHG_FID_DEBUG)
+        printf("Ucode   : %s\n", UcodeText(s.Ucode));
 
     curr  = FIDVID_CURRFID(s.Msr0042Lo);
     start = FIDVID_STARTFID(s.Msr0042Lo);

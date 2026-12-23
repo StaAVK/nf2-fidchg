@@ -47,13 +47,25 @@ static __inline int FidchgNbKnown(unsigned long venDev)
 #define IOCTL_FIDCHG_SETFID \
     CTL_CODE(FIDCHG_DEVICE_TYPE, FIDCHG_IOCTL_BASE + 1, METHOD_BUFFERED, FILE_WRITE_ACCESS)
 
-/* Bumped on any change of the structures below. */
-#define FIDCHG_IFACE_VERSION 8
+/*
+ * Bumped when a structure below changes in a way that breaks existing programs.
+ * STATUS may grow without that: new fields are added at the end, and a program
+ * that passes the shorter buffer gets only the fields that fit (never less than
+ * FIDCHG_STATUS_V1_SIZE).
+ */
+#define FIDCHG_IFACE_VERSION 5
 
 /* How the driver gets to C001_0041 and C001_0042 (FIDCHG_STATUS.FidAccess). */
 #define FIDCHG_FID_NONE    0  /* no access: not a K7, or a locked one that does not open */
 #define FIDCHG_FID_NATIVE  1  /* the CPU reports FID control and the MSRs are open */
-#define FIDCHG_FID_DEBUG   2  /* locked: opened through debug MSR C001_1014 for each access */
+#define FIDCHG_FID_DEBUG   2  /* locked: opened through debug MSR C001_1014 */
+
+/* Microcode update that makes a locked core report FID control (FIDCHG_STATUS.Ucode). */
+#define FIDCHG_UCODE_NONE    0  /* not needed, or the FID MSRs do not open */
+#define FIDCHG_UCODE_LOADED  1  /* loaded; stays in the CPU until a reset */
+#define FIDCHG_UCODE_NO_CORE 2  /* the driver has no update for this core */
+#define FIDCHG_UCODE_BUSY    3  /* another update is loaded, left alone */
+#define FIDCHG_UCODE_FAILED  4  /* the CPU did not take it */
 
 /* How the driver reaches the arm page (FIDCHG_STATUS.ArmMode). */
 #define FIDCHG_ARM_NONE    0  /* not reachable: SETFID refuses */
@@ -76,8 +88,6 @@ typedef struct _FIDCHG_STATUS {
     unsigned long  CpuidVendorEcx; /* "cAMD" */
     unsigned long  Cpuid1Eax;      /* family/model/stepping */
     unsigned long  Cpuid8007Edx;   /* bit 1 = FID control, bit 2 = VID control */
-    unsigned long  FidAccess;      /* FIDCHG_FID_* */
-    unsigned long  MaxFid;         /* FID with the highest multiplier SETFID accepts */
 
     unsigned long  Msr0042Lo;      /* C001_0042 FidVidStatus */
     unsigned long  Msr0042Hi;
@@ -88,7 +98,14 @@ typedef struct _FIDCHG_STATUS {
     unsigned long  NbE0;           /* 0:0.0 +E0, latched FID in [30:26] */
     unsigned long  NbE4;           /* 0:0.0 +E4, [28] = FID change enable */
     unsigned long  Lag;            /* I/O lag on port 87h now, 0 = correct */
+
+    /* Added after v1.0.0. */
+    unsigned long  FidAccess;      /* FIDCHG_FID_* */
+    unsigned long  MaxFid;         /* FID with the highest multiplier SETFID accepts */
+    unsigned long  Ucode;          /* FIDCHG_UCODE_* */
 } FIDCHG_STATUS;
+
+#define FIDCHG_STATUS_V1_SIZE 76   /* up to and including Lag */
 
 /* AMD family 6 (K7)? */
 static __inline int FidchgIsK7(const FIDCHG_STATUS *s)
