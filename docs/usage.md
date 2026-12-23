@@ -10,7 +10,9 @@ If a run was interrupted, the next run cleans up the leftover service.
 
 ### `fidchg status`
 
-Shows the current state and changes nothing. Example (the values depend on the machine):
+Shows the current state. The multiplier does not change. On a desktop CPU the driver also opens multiplier control
+and loads its microcode update, here and in every other command (see
+[PowerNow! on desktop processors](desktop-cpus.md)). Example for a mobile CPU (the values depend on the machine):
 
 ```
 CPU     : AuthenticAMD  CPUID 1 EAX=000006A0  8000_0007 EDX=00000007 (FID control)
@@ -25,14 +27,25 @@ Allowed : 5x 5.5x 6x 6.5x 7x ... 22x 23x 24x
 
 | Line | Meaning |
 |---|---|
-| `CPU` | Processor ID. `(FID control)` must be present. On an unsupported CPU the output ends here. |
-| `FidVid` | Current, boot and maximum multiplier. |
+| `CPU` | Processor ID. `(FID control)`: open, as on a mobile CPU. `(FID control locked, opened through MSR C001_1014)`: a desktop CPU, now usable. `(NO FID control)`: not supported, the output ends here. |
+| `Ucode` | Desktop CPU only: the microcode update, see below. |
+| `FidVid` | Current, boot and maximum multiplier. `(limit off, up to 24x)`: the maximum does not apply. |
 | `Clock` | Measured core clock, the bus clock derived from it, and the SGTC `set` would use. |
 | `SysBus` | Bus MSRs the transition depends on. |
 | `NB 0:0.0` | Northbridge ID and its multiplier registers. `FID` is the multiplier code the northbridge latched. |
 | `I/O lag` | Must be `0`. Anything else means writes to the south bridge are shifted: press the reset button. |
 | `Arm page` | How the driver reaches the address it needs. `mapped` or `via PSE-36` both work. `NOT reachable` means `set` will refuse. |
 | `Allowed` | Multipliers `set` accepts on this CPU. |
+
+`Ucode` can be:
+
+| Text | Meaning |
+|---|---|
+| `loaded, CPUID reports FID control until a reset` | Other programs can read the current multiplier. |
+| `none for this core, other programs see it locked` | The driver has no update for this CPU. `set` works. |
+| `not loaded, another update is active` | The BIOS or another program loaded an update. `set` works. |
+| `not accepted by the CPU` | The update did not load. `set` works. |
+| `not loaded, northbridge not supported` | Not the tested nForce2 northbridge. `set` is refused. |
 
 ### `fidchg set <multiplier>`
 

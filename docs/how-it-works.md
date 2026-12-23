@@ -1,6 +1,9 @@
 # How it works
 
-This page describes why the standard FID transition fails on nForce2 and the sequence `fidchg` uses instead.
+This page describes why the standard FID transition fails on nForce2 and the sequence `fidchg` uses instead. It
+applies to every supported CPU. Desktop processors also have to be unlocked first, which has nothing to do with
+nForce2: see [PowerNow! on desktop processors](desktop-cpus.md).
+
 The northbridge is not publicly documented. Its behaviour described here was observed on ASUS A7N8X-X
 rev 2.00 with a hardware debugger attached to the CPU.
 
