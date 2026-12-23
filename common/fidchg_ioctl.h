@@ -61,7 +61,7 @@ static __inline int FidchgNbKnown(unsigned long venDev)
 #define FIDCHG_FID_DEBUG   2  /* locked: opened through debug MSR C001_1014 */
 
 /* Microcode update that makes a locked core report FID control (FIDCHG_STATUS.Ucode). */
-#define FIDCHG_UCODE_NONE    0  /* not needed, or the FID MSRs do not open */
+#define FIDCHG_UCODE_NONE    0  /* not needed, the FID MSRs do not open, or another northbridge */
 #define FIDCHG_UCODE_LOADED  1  /* loaded; stays in the CPU until a reset */
 #define FIDCHG_UCODE_NO_CORE 2  /* the driver has no update for this core */
 #define FIDCHG_UCODE_BUSY    3  /* another update is loaded, left alone */
@@ -160,6 +160,6 @@ typedef struct _FIDCHG_SETFID_OUT {
 #define FIDCHG_ERR_NOT_K7        8  /* not an AMD K7 */
 #define FIDCHG_ERR_SGTC          9  /* SGTC out of range */
 #define FIDCHG_ERR_ARM_NOSLOT   10  /* PSE-36: no free kernel page directory entry */
-#define FIDCHG_ERR_LOCKED       11  /* FID control locked and C001_1014 does not open it */
+#define FIDCHG_ERR_LOCKED       11  /* no FID control, or locked and C001_1014 does not open it */
 
 #endif /* FIDCHG_IOCTL_H */

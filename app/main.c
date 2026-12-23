@@ -189,8 +189,8 @@ static const char *ErrText(unsigned long e)
     case FIDCHG_ERR_SGTC:         return "SGTC out of range";
     case FIDCHG_ERR_FID_RANGE:    return "unknown multiplier or below 5x";
     case FIDCHG_ERR_FID_MAX:      return "multiplier above the CPU maximum (MaxFID)";
-    case FIDCHG_ERR_NOT_K7:       return "not an AMD K7 with FID control";
-    case FIDCHG_ERR_LOCKED:       return "FID control is locked and MSR C001_1014 does not open it";
+    case FIDCHG_ERR_NOT_K7:       return "not an AMD K7 processor";
+    case FIDCHG_ERR_LOCKED:       return "no FID control, or it is locked and does not open";
     default:                      return "unknown error";
     }
 }
@@ -202,7 +202,7 @@ static const char *UcodeText(unsigned long u)
     case FIDCHG_UCODE_NO_CORE: return "none for this core, other programs see it locked";
     case FIDCHG_UCODE_BUSY:    return "not loaded, another update is active";
     case FIDCHG_UCODE_FAILED:  return "not accepted by the CPU";
-    default:                   return "not needed";
+    default:                   return "not loaded, northbridge not supported";
     }
 }
 

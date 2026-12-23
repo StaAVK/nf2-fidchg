@@ -55,8 +55,8 @@
  * loads the update when it starts and, after a reset it did not see (standby),
  * on the next request.
  *
- * Without an update for the core, or if another one is loaded already, the bits
- * are set only around the driver's own accesses and then put back: the
+ * Without an update for the core, if another one is loaded already, or on
+ * another northbridge, the bits are set only around the driver's own accesses and then put back: the
  * multiplier can be changed, but other programs see the core locked as before.
  *
  * If C001_0042 is open without the driver's help, C001_1014 is only read: bit 3
@@ -249,7 +249,8 @@ static void PrepareCpu(const FIDCHG_STATUS *cpu)
     if (open) {
         g_FidAccess = FIDCHG_FID_DEBUG;
         g_NoMax     = 1;
-        g_Ucode     = u ? UcodeLoad(u) : FIDCHG_UCODE_NO_CORE;
+        if (FidchgNbKnown(NbRead(0x00)))    /* on another board SETFID refuses: leave CPUID alone */
+            g_Ucode = u ? UcodeLoad(u) : FIDCHG_UCODE_NO_CORE;
     }
     if (written && g_Ucode != FIDCHG_UCODE_LOADED)
         kc_wrmsr_debug(MSR_MOBILDEBUG, saved);
