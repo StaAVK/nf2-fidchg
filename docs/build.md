@@ -23,7 +23,7 @@ The full build log is `buildfre_wxp_x86.log`.
 ## Layout
 
 ```
-common\     interface shared by the driver and the utility, multiplier tables
+common\     interface shared by the driver and the utility, multiplier tables, release version
 driver\     fidchg.sys
 ucode\      microcode updates built into fidchg.sys, one file per CPU core
 app\        fidchg.exe

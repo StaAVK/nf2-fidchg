@@ -1,0 +1,5 @@
+/* SPDX-License-Identifier: GPL-2.0-only */
+#define FILE_NAME        "fidchg.exe"
+#define FILE_TYPE        VFT_APP
+#define FILE_DESCRIPTION "AMD K7 multiplier change on NVIDIA nForce2"
+#include "version.rch"

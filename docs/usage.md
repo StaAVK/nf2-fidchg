@@ -15,6 +15,7 @@ and loads its microcode update, here and in every other command (see
 [PowerNow! on desktop processors](desktop-cpus.md)). Example for a mobile CPU (the values depend on the machine):
 
 ```
+fidchg 1.1.0
 CPU     : AuthenticAMD  CPUID 1 EAX=000006A0  8000_0007 EDX=00000007 (FID control)
 FidVid  : C001_0042=00000000001F0000  current 11x  start 11x  max 24x
 Clock   : 1102.5 MHz, FSB 100.2 MHz, SGTC 2710

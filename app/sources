@@ -10,7 +10,7 @@ UMENTRY=main
 USE_MSVCRT=1
 
 INCLUDES=..\common
-SOURCES=main.c
+SOURCES=main.c version.rc
 
 TARGETLIBS=$(SDK_LIB_PATH)\kernel32.lib \
            $(SDK_LIB_PATH)\advapi32.lib

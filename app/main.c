@@ -17,6 +17,7 @@
 
 #include "fidchg_ioctl.h"
 #include "fid_tables.h"
+#include "version.h"
 
 #define SVC_NAME    "FidChg"
 #define SVC_DISPLAY "K7 nForce2 FID change"
@@ -278,6 +279,7 @@ static int CmdStatus(HANDLE h)
     if (!GetStatus(h, &s))
         return 1;
 
+    printf("fidchg " FIDCHG_VERSION_STR "\n");
     printf("CPU     : %.4s%.4s%.4s  CPUID 1 EAX=%08lX  8000_0007 EDX=%08lX%s\n",
            (char *)&s.CpuidVendorEbx, (char *)&s.CpuidVendorEdx, (char *)&s.CpuidVendorEcx,
            s.Cpuid1Eax, s.Cpuid8007Edx,
@@ -425,7 +427,7 @@ static int CmdTest(HANDLE h, int n, unsigned int maxMult, unsigned long sgtcOver
 static void Usage(void)
 {
     printf(
-      "fidchg - AMD K7 multiplier change on NVIDIA nForce2\n"
+      "fidchg " FIDCHG_VERSION_STR " - AMD K7 multiplier change on NVIDIA nForce2\n"
       "usage:\n"
       "  fidchg status              CPU, northbridge, clock, allowed multipliers\n"
       "  fidchg set <mult>          change the multiplier (e.g. 5, 5.5, 13)\n"

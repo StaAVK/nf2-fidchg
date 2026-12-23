@@ -5,7 +5,7 @@ TARGETTYPE=DRIVER
 TARGETPATH=obj
 
 INCLUDES=..\common;..\ucode
-SOURCES=fidchg.c
+SOURCES=fidchg.c version.rc
 
 # KfRaiseIrql/KfLowerIrql are exported by hal.dll on x86.
 TARGETLIBS=$(DDK_LIB_PATH)\hal.lib
