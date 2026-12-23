@@ -48,7 +48,12 @@ static __inline int FidchgNbKnown(unsigned long venDev)
     CTL_CODE(FIDCHG_DEVICE_TYPE, FIDCHG_IOCTL_BASE + 1, METHOD_BUFFERED, FILE_WRITE_ACCESS)
 
 /* Bumped on any change of the structures below. */
-#define FIDCHG_IFACE_VERSION 5
+#define FIDCHG_IFACE_VERSION 8
+
+/* How the driver gets to C001_0041 and C001_0042 (FIDCHG_STATUS.FidAccess). */
+#define FIDCHG_FID_NONE    0  /* no access: not a K7, or a locked one that does not open */
+#define FIDCHG_FID_NATIVE  1  /* the CPU has FID control */
+#define FIDCHG_FID_DEBUG   2  /* locked: opened through debug MSR C001_1014 for each access */
 
 /* How the driver reaches the arm page (FIDCHG_STATUS.ArmMode). */
 #define FIDCHG_ARM_NONE    0  /* not reachable: SETFID refuses */
@@ -71,6 +76,8 @@ typedef struct _FIDCHG_STATUS {
     unsigned long  CpuidVendorEcx; /* "cAMD" */
     unsigned long  Cpuid1Eax;      /* family/model/stepping */
     unsigned long  Cpuid8007Edx;   /* bit 1 = FID control, bit 2 = VID control */
+    unsigned long  FidAccess;      /* FIDCHG_FID_* */
+    unsigned long  MaxFid;         /* FID with the highest multiplier SETFID accepts */
 
     unsigned long  Msr0042Lo;      /* C001_0042 FidVidStatus */
     unsigned long  Msr0042Hi;
@@ -83,18 +90,23 @@ typedef struct _FIDCHG_STATUS {
     unsigned long  Lag;            /* I/O lag on port 87h now, 0 = correct */
 } FIDCHG_STATUS;
 
-/*
- * AMD family 6 (K7) with FID control (CPUID 8000_0007 EDX bit 1)? On any other
- * CPU the driver does not read the MSRs (they may not exist and would raise
- * #GP): only IfaceVersion, Cr4 and the CPUID fields of STATUS are filled in.
- */
-static __inline int FidchgCpuOk(const FIDCHG_STATUS *s)
+/* AMD family 6 (K7)? */
+static __inline int FidchgIsK7(const FIDCHG_STATUS *s)
 {
     return s->CpuidVendorEbx == 0x68747541UL     /* "Auth" */
         && s->CpuidVendorEdx == 0x69746E65UL     /* "enti" */
         && s->CpuidVendorEcx == 0x444D4163UL     /* "cAMD" */
-        && ((s->Cpuid1Eax >> 8) & 0xF) == 6
-        && (s->Cpuid8007Edx & 0x2) != 0;
+        && ((s->Cpuid1Eax >> 8) & 0xF) == 6;
+}
+
+/*
+ * K7 whose FID MSRs the driver can use? On any other CPU it does not read the
+ * MSRs (they may not exist and would raise #GP): only IfaceVersion, Cr4 and
+ * the CPUID fields of STATUS are filled in.
+ */
+static __inline int FidchgCpuOk(const FIDCHG_STATUS *s)
+{
+    return FidchgIsK7(s) && s->FidAccess != FIDCHG_FID_NONE;
 }
 
 typedef struct _FIDCHG_SETFID_IN {
@@ -127,9 +139,10 @@ typedef struct _FIDCHG_SETFID_OUT {
 #define FIDCHG_ERR_UPPERADDR     4  /* C001_0104[1:0] is not 01, or changed since the driver loaded */
 #define FIDCHG_ERR_SPECCYC       5  /* C001_0103 not page aligned, or changed since the driver loaded */
 #define FIDCHG_ERR_FID_RANGE     6  /* unknown FID code or below 5.0x */
-#define FIDCHG_ERR_FID_MAX       7  /* multiplier above MaxFID */
-#define FIDCHG_ERR_NOT_K7        8  /* not an AMD K7 with FID control */
+#define FIDCHG_ERR_FID_MAX       7  /* multiplier above FIDCHG_STATUS.MaxFid */
+#define FIDCHG_ERR_NOT_K7        8  /* not an AMD K7 */
 #define FIDCHG_ERR_SGTC          9  /* SGTC out of range */
 #define FIDCHG_ERR_ARM_NOSLOT   10  /* PSE-36: no free kernel page directory entry */
+#define FIDCHG_ERR_LOCKED       11  /* FID control locked and C001_1014 does not open it */
 
 #endif /* FIDCHG_IOCTL_H */

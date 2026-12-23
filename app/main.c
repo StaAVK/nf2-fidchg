@@ -190,6 +190,7 @@ static const char *ErrText(unsigned long e)
     case FIDCHG_ERR_FID_RANGE:    return "unknown multiplier or below 5x";
     case FIDCHG_ERR_FID_MAX:      return "multiplier above the CPU maximum (MaxFID)";
     case FIDCHG_ERR_NOT_K7:       return "not an AMD K7 with FID control";
+    case FIDCHG_ERR_LOCKED:       return "FID control is locked and MSR C001_1014 does not open it";
     default:                      return "unknown error";
     }
 }
@@ -257,7 +258,7 @@ static int CmdStatus(HANDLE h)
 {
     FIDCHG_STATUS s;
     unsigned long mhz10, fsb10, curr, start, maxf, list[32];
-    char b1[8], b2[8], b3[8];
+    char b1[8], b2[8], b3[8], b4[8];
     int n, i;
 
     if (!GetStatus(h, &s))
@@ -266,9 +267,11 @@ static int CmdStatus(HANDLE h)
     printf("CPU     : %.4s%.4s%.4s  CPUID 1 EAX=%08lX  8000_0007 EDX=%08lX%s\n",
            (char *)&s.CpuidVendorEbx, (char *)&s.CpuidVendorEdx, (char *)&s.CpuidVendorEcx,
            s.Cpuid1Eax, s.Cpuid8007Edx,
-           (s.Cpuid8007Edx & 2) ? " (FID control)" : " (NO FID control)");
+           s.FidAccess == FIDCHG_FID_NATIVE ? " (FID control)" :
+           s.FidAccess == FIDCHG_FID_DEBUG  ? " (FID control locked, opened through MSR C001_1014)" :
+                                              " (NO FID control)");
     if (!FidchgCpuOk(&s)) {
-        printf("Not supported: %s\n", ErrText(FIDCHG_ERR_NOT_K7));
+        printf("Not supported: %s\n", ErrText(FidchgIsK7(&s) ? FIDCHG_ERR_LOCKED : FIDCHG_ERR_NOT_K7));
         return 0;
     }
 
@@ -277,9 +280,12 @@ static int CmdStatus(HANDLE h)
     maxf  = FIDVID_MAXFID(s.Msr0042Lo);
     fsb10 = MeasureFsb10(&s, &mhz10);
 
-    printf("FidVid  : C001_0042=%08lX%08lX  current %s  start %s  max %s\n",
+    printf("FidVid  : C001_0042=%08lX%08lX  current %s  start %s  max %s",
            s.Msr0042Hi, s.Msr0042Lo,
            MultStr(curr, b1), MultStr(start, b2), MultStr(maxf, b3));
+    if (s.MaxFid != maxf)
+        printf(" (limit off, up to %s)", MultStr(s.MaxFid, b4));
+    printf("\n");
     printf("Clock   : %lu.%lu MHz, FSB %lu.%lu MHz, SGTC %lX\n",
            mhz10 / 10, mhz10 % 10, fsb10 / 10, fsb10 % 10, SgtcForFsb(fsb10));
     printf("SysBus  : C001_0104=%lX  C001_0103=%08lX\n", s.UpperAddr, s.SpecCycBase);
@@ -292,7 +298,7 @@ static int CmdStatus(HANDLE h)
            s.ArmMode == FIDCHG_ARM_PSE36  ? "via PSE-36 4 MB page" :
                                             "NOT reachable, set will fail", s.Cr4);
 
-    n = AllowedFids(maxf, 48, list);
+    n = AllowedFids(s.MaxFid, FidMult(FID_TOP), list);
     printf("Allowed :");
     for (i = 0; i < n; i++)
         printf(" %s", MultStr(list[i], b1));
@@ -371,7 +377,7 @@ static int CmdTest(HANDLE h, int n, unsigned int maxMult, unsigned long sgtcOver
         return 1;
     if (!maxMult)
         maxMult = FidMult(FIDVID_STARTFID(s.Msr0042Lo));
-    count = AllowedFids(FIDVID_MAXFID(s.Msr0042Lo), maxMult, pool);
+    count = AllowedFids(s.MaxFid, maxMult, pool);
     if (count == 0) {
         printf("ERROR: no allowed multiplier up to the limit\n");
         return 1;

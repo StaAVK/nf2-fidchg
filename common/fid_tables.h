@@ -25,6 +25,9 @@ static const unsigned char kFidMult[32] = {
 /* Lowest multiplier the tool sets, in 0.5x units (5.0x). */
 #define FID_MIN_MULT 10
 
+/* FID code of the highest multiplier (24.0x). */
+#define FID_TOP 0x1F
+
 /* Fields of C001_0042 (FidVidStatus), low dword. */
 #define FIDVID_CURRFID(lo)  ((lo) & 0x1F)
 #define FIDVID_STARTFID(lo) (((lo) >> 8) & 0x1F)
@@ -35,7 +38,7 @@ static __inline unsigned int FidMult(unsigned long fid)
     return (fid < 32) ? kFidMult[fid] : 0;
 }
 
-/* 1 if the FID may be set: 5.0x <= multiplier <= multiplier of MaxFID. */
+/* 1 if the FID may be set: 5.0x <= multiplier <= multiplier of maxFid. */
 static __inline int FidAllowed(unsigned long fid, unsigned long maxFid)
 {
     unsigned int m = FidMult(fid);

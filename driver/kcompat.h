@@ -64,6 +64,30 @@ static __forceinline void kc_wrmsr(unsigned long m, kc_u64 v)
             wrmsr }
 }
 
+/* The debug MSRs C001_1xxx raise #GP unless EDI holds a fixed key. */
+#define KC_DEBUG_MSR_KEY 0x9C5A203A
+
+static __forceinline kc_u64 kc_rdmsr_debug(unsigned long m)
+{
+    unsigned long lo, hi;
+    __asm { mov ecx, m
+            mov edi, KC_DEBUG_MSR_KEY
+            rdmsr
+            mov lo, eax
+            mov hi, edx }
+    return ((kc_u64)hi << 32) | lo;
+}
+
+static __forceinline void kc_wrmsr_debug(unsigned long m, kc_u64 v)
+{
+    unsigned long lo = (unsigned long)v, hi = (unsigned long)(v >> 32);
+    __asm { mov ecx, m
+            mov eax, lo
+            mov edx, hi
+            mov edi, KC_DEBUG_MSR_KEY
+            wrmsr }
+}
+
 static __forceinline kc_u64 kc_rdtsc(void)
 {
     unsigned long lo, hi;

@@ -39,6 +39,16 @@
  *     puts an uncached 4 MB page for the arm address into a free kernel-half
  *     entry of the current page directory (mapped onto itself at C0300000),
  *     writes the arm dword through it and puts the entry back.
+ *
+ * Processors with FID control locked
+ * ----------------------------------
+ * They do not report FID control in CPUID, answer any access to C001_0041 and
+ * C001_0042 with #GP and cut a requested FID down to MaxFID. Two bits of the
+ * debug MSR C001_1014 override this: bit 4 opens the two MSRs, bit 3 turns the
+ * MaxFID limit off (the MaxFID field itself does not change). The driver sets
+ * both only around its own accesses, with interrupts off, and then puts the old
+ * value back. The CPU keeps its multiplier after that, also above MaxFID, and
+ * other programs see it locked as before.
  */
 
 #include <ntddk.h>
@@ -50,6 +60,11 @@
 #define MSR_FIDVID_STAT  0xC0010042UL
 #define MSR_SPECCYCBASE  0xC0010103UL
 #define MSR_UPPERADDR    0xC0010104UL
+#define MSR_MOBILDEBUG   0xC0011014UL    /* debug MSR, needs the key in EDI */
+
+#define MOBILDEBUG_NOMAX 0x08UL          /* no MaxFID limit */
+#define MOBILDEBUG_FIDEN 0x10UL          /* C001_0041 and C001_0042 open */
+#define MOBILDEBUG_OPEN  (MOBILDEBUG_NOMAX | MOBILDEBUG_FIDEN)
 
 #define ARM_CODE         0x00070002UL    /* special cycle code: FID_Change */
 
@@ -72,6 +87,7 @@
 #define PDE_LARGE_UC     0x9BUL          /* present, writable, PWT, PCD, 4 MB page */
 
 static PDEVICE_OBJECT g_DevObj;
+static unsigned long  g_FidAccess;    /* FIDCHG_FID_*, found when the driver loaded */
 static unsigned long  g_ArmMode;      /* FIDCHG_ARM_* */
 static PVOID          g_ArmVa;        /* FIDCHG_ARM_MAPPED: uncached mapping of the arm page */
 static kc_u64         g_ArmPhys;      /* its physical address */
@@ -113,6 +129,79 @@ static void FillCpuid(FIDCHG_STATUS *s)
     }
 }
 
+/*
+ * How to get to the FID MSRs of this CPU. On a K7 without FID control C001_1014
+ * is tried once: both bits must hold and C001_0042 must become readable. A #GP
+ * is expected only here, at PASSIVE_LEVEL; later accesses rely on the result.
+ */
+static unsigned long FindFidAccess(const FIDCHG_STATUS *cpu)
+{
+    volatile unsigned long saved = 0, access = FIDCHG_FID_NONE;
+    volatile int written = 0;
+
+    if (!FidchgIsK7(cpu))
+        return FIDCHG_FID_NONE;
+    if (cpu->Cpuid8007Edx & 0x2)
+        return FIDCHG_FID_NATIVE;
+
+    __try {
+        saved = (unsigned long)kc_rdmsr_debug(MSR_MOBILDEBUG);
+        kc_wrmsr_debug(MSR_MOBILDEBUG, saved | MOBILDEBUG_OPEN);
+        written = 1;
+        if (((unsigned long)kc_rdmsr_debug(MSR_MOBILDEBUG) & MOBILDEBUG_OPEN) == MOBILDEBUG_OPEN) {
+            (void)kc_rdmsr(MSR_FIDVID_STAT);
+            access = FIDCHG_FID_DEBUG;
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        access = FIDCHG_FID_NONE;
+    }
+    if (written)
+        kc_wrmsr_debug(MSR_MOBILDEBUG, saved);
+    return access;
+}
+
+/* Puts C001_1014 back; nothing to do on a CPU with FID control. */
+static void FidClose(unsigned long saved)
+{
+    if (g_FidAccess == FIDCHG_FID_DEBUG)
+        kc_wrmsr_debug(MSR_MOBILDEBUG, saved);
+}
+
+/*
+ * Makes C001_0041 and C001_0042 accessible until FidClose. Returns 0 if they
+ * stay locked: an access would raise #GP. Interrupts must be off in between.
+ */
+static int FidOpen(unsigned long *saved)
+{
+    *saved = 0;
+    if (g_FidAccess != FIDCHG_FID_DEBUG)
+        return g_FidAccess == FIDCHG_FID_NATIVE;
+    *saved = (unsigned long)kc_rdmsr_debug(MSR_MOBILDEBUG);
+    kc_wrmsr_debug(MSR_MOBILDEBUG, *saved | MOBILDEBUG_OPEN);
+    if (((unsigned long)kc_rdmsr_debug(MSR_MOBILDEBUG) & MOBILDEBUG_OPEN) == MOBILDEBUG_OPEN)
+        return 1;
+    FidClose(*saved);
+    return 0;
+}
+
+static int ReadFidVidStatus(kc_u64 *m)
+{
+    unsigned long saved;
+    KIRQL irql;
+    int ok;
+
+    KeRaiseIrql(HIGH_LEVEL, &irql);
+    kc_cli();
+    ok = FidOpen(&saved);
+    if (ok) {
+        *m = kc_rdmsr(MSR_FIDVID_STAT);
+        FidClose(saved);
+    }
+    kc_sti();
+    KeLowerIrql(irql);
+    return ok;
+}
+
 static void FillStatus(FIDCHG_STATUS *s)
 {
     kc_u64 m;
@@ -125,12 +214,16 @@ static void FillStatus(FIDCHG_STATUS *s)
     s->ArmPhysHi    = (unsigned long)(g_ArmPhys >> 32);
 
     FillCpuid(s);
+    s->FidAccess = g_FidAccess;
     if (!FidchgCpuOk(s))
         return;     /* the MSRs below may not exist: reading them would raise #GP */
-
-    m = kc_rdmsr(MSR_FIDVID_STAT);
+    if (!ReadFidVidStatus(&m)) {
+        s->FidAccess = FIDCHG_FID_NONE;
+        return;
+    }
     s->Msr0042Lo   = (unsigned long)m;
     s->Msr0042Hi   = (unsigned long)(m >> 32);
+    s->MaxFid      = (g_FidAccess == FIDCHG_FID_DEBUG) ? FID_TOP : FIDVID_MAXFID(s->Msr0042Lo);
     s->UpperAddr   = (unsigned long)kc_rdmsr(MSR_UPPERADDR);
     s->SpecCycBase = (unsigned long)kc_rdmsr(MSR_SPECCYCBASE);
 
@@ -148,9 +241,8 @@ static void FillStatus(FIDCHG_STATUS *s)
 /* Returns FIDCHG_ERR_OK if the transition may go ahead. */
 static unsigned long ValidateTransition(const FIDCHG_STATUS *s, unsigned long fid, unsigned long sgtc)
 {
-    unsigned long maxFid = FIDVID_MAXFID(s->Msr0042Lo);
-
-    if (!FidchgCpuOk(s))                             return FIDCHG_ERR_NOT_K7;
+    if (!FidchgIsK7(s))                              return FIDCHG_ERR_NOT_K7;
+    if (!FidchgCpuOk(s))                             return FIDCHG_ERR_LOCKED;
     if (!FidchgNbKnown(s->NbVenDev))                 return FIDCHG_ERR_NB;
     if ((s->UpperAddr & UPPERADDR_MASK) != UPPERADDR_PA32 || s->UpperAddr != g_UpperAddr)
                                                      return FIDCHG_ERR_UPPERADDR;
@@ -158,7 +250,7 @@ static unsigned long ValidateTransition(const FIDCHG_STATUS *s, unsigned long fi
                                                      return FIDCHG_ERR_SPECCYC;
     if (g_ArmMode == FIDCHG_ARM_NONE)                return FIDCHG_ERR_ARM_UNMAPPED;
     if (fid >= 32 || FidMult(fid) < FID_MIN_MULT)    return FIDCHG_ERR_FID_RANGE;
-    if (!FidAllowed(fid, maxFid))                    return FIDCHG_ERR_FID_MAX;
+    if (!FidAllowed(fid, s->MaxFid))                 return FIDCHG_ERR_FID_MAX;
     if (sgtc < FIDCHG_SGTC_MIN || sgtc > FIDCHG_SGTC_MAX)
                                                      return FIDCHG_ERR_SGTC;
     return FIDCHG_ERR_OK;
@@ -226,7 +318,7 @@ static unsigned long DoTransition(unsigned long fid, unsigned long sgtc, FIDCHG_
     volatile unsigned long *pd = (volatile unsigned long *)PD_SELFMAP_VA;
     volatile unsigned long *arm = (volatile unsigned long *)g_ArmVa;
     unsigned long nbFid = NbFid(fid);
-    unsigned long e4, slot = 0, oldPde = 0, cr4 = 0;
+    unsigned long e4, saved, slot = 0, oldPde = 0, cr4 = 0;
     kc_u64 ctl, t0, t1, m;
     KIRQL irql;
     unsigned char saved87;
@@ -242,9 +334,16 @@ static unsigned long DoTransition(unsigned long fid, unsigned long sgtc, FIDCHG_
     KeRaiseIrql(HIGH_LEVEL, &irql);
     kc_cli();
 
+    if (!FidOpen(&saved)) {
+        kc_sti();
+        KeLowerIrql(irql);
+        return FIDCHG_ERR_LOCKED;
+    }
+
     if (g_ArmMode == FIDCHG_ARM_PSE36) {
         slot = Pse36FreeSlot();
         if (slot == 0) {
+            FidClose(saved);
             kc_sti();
             KeLowerIrql(irql);
             return FIDCHG_ERR_ARM_NOSLOT;
@@ -278,6 +377,9 @@ static unsigned long DoTransition(unsigned long fid, unsigned long sgtc, FIDCHG_
             kc_write_cr4(cr4);
     }
 
+    m = kc_rdmsr(MSR_FIDVID_STAT);
+    FidClose(saved);
+
     kc_sti();
     KeLowerIrql(irql);
 
@@ -288,7 +390,6 @@ static unsigned long DoTransition(unsigned long fid, unsigned long sgtc, FIDCHG_
     out->PdeSlot   = slot;
     out->NbFid     = nbFid;
     out->Sgtc      = sgtc;
-    m = kc_rdmsr(MSR_FIDVID_STAT);
     out->Msr0042Lo = (unsigned long)m;
     out->Msr0042Hi = (unsigned long)(m >> 32);
     out->NbE0      = NbRead(0xE0);
@@ -409,6 +510,7 @@ NTSTATUS NTAPI DriverEntry(PDRIVER_OBJECT drv, PUNICODE_STRING reg)
      * MmMapIoSpace returns NULL above 4 GB without /PAE. */
     RtlZeroMemory(&cpu, sizeof(cpu));
     FillCpuid(&cpu);
+    g_FidAccess = cpu.FidAccess = FindFidAccess(&cpu);
     if (FidchgCpuOk(&cpu)) {
         g_UpperAddr   = (unsigned long)kc_rdmsr(MSR_UPPERADDR);
         g_SpecCycBase = (unsigned long)kc_rdmsr(MSR_SPECCYCBASE);
