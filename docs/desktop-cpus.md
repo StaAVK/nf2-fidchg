@@ -13,7 +13,7 @@ Mobile K7 processors change the multiplier through two MSRs, `C001_0041` and `C0
 CPUID function `8000_0007`. The tested desktop processors have the same MSRs, but:
 
 - reading or writing either of them raises #GP;
-- a multiplier above MaxFID, is cut down to MaxFID;
+- a multiplier above MaxFID is cut down to MaxFID;
 - CPUID `8000_0007` returns EDX = 1 (temperature sensor only), so programs do not look for multiplier control.
 
 ## Step 1: open the MSRs

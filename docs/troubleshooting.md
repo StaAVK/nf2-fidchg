@@ -44,4 +44,4 @@ The transition ran, but the result is wrong.
 |---|---|
 | CPU-Z or another program shows the boot multiplier and a wrong bus clock | The microcode update is not loaded: it is lost at every reset. Run `fidchg status`, then start the program again. |
 | CPU-Z reports driver error 1072 and shows no multiplier | Its own driver service was not removed after the last run. Restart Windows, run `fidchg status`, then start CPU-Z. |
-| Windows hangs at a restart after `fidchg` was used | Switch the power off and on. See [Warnings](desktop-cpus.md#warnings). |
+| Windows hangs at a restart after `fidchg` was used | Switch the power off and on. |

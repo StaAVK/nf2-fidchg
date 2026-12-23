@@ -9,8 +9,8 @@ It solves two separate problems:
    south bridge. `fidchg` performs the transition with a different bus sequence that avoids both. Details:
    [docs/how-it-works.md](docs/how-it-works.md).
 2. **Desktop processors only.** Their PowerNow! multiplier control is locked. `fidchg` opens it through the
-   MobilDebug MSR and loads a small microcode update, so that CPUID reports it to other programs. Details and
-   warnings: [docs/desktop-cpus.md](docs/desktop-cpus.md).
+   MobilDebug MSR and loads a small microcode update, so that CPUID reports it to other programs. Details:
+   [docs/desktop-cpus.md](docs/desktop-cpus.md).
 
 A mobile processor needs only the first part, a desktop one needs both.
 
