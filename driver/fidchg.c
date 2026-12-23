@@ -49,6 +49,9 @@
  * both only around its own accesses, with interrupts off, and then puts the old
  * value back. The CPU keeps its multiplier after that, also above MaxFID, and
  * other programs see it locked as before.
+ *
+ * If C001_0042 is open already, C001_1014 is only read: bit 3 may have been set
+ * by someone else, and then MaxFID is not the limit.
  */
 
 #include <ntddk.h>
@@ -88,6 +91,7 @@
 
 static PDEVICE_OBJECT g_DevObj;
 static unsigned long  g_FidAccess;    /* FIDCHG_FID_*, found when the driver loaded */
+static int            g_NoMax;        /* the MaxFID limit does not apply: bit 3 of C001_1014 */
 static unsigned long  g_ArmMode;      /* FIDCHG_ARM_* */
 static PVOID          g_ArmVa;        /* FIDCHG_ARM_MAPPED: uncached mapping of the arm page */
 static kc_u64         g_ArmPhys;      /* its physical address */
@@ -130,9 +134,10 @@ static void FillCpuid(FIDCHG_STATUS *s)
 }
 
 /*
- * How to get to the FID MSRs of this CPU. On a K7 without FID control C001_1014
- * is tried once: both bits must hold and C001_0042 must become readable. A #GP
- * is expected only here, at PASSIVE_LEVEL; later accesses rely on the result.
+ * How to get to the FID MSRs of this CPU. CPUID alone is not trusted: C001_0042
+ * must really be readable. If it is not, C001_1014 is tried once: both bits must
+ * hold and C001_0042 must become readable. A #GP is expected only here, at
+ * PASSIVE_LEVEL; later accesses rely on the result.
  */
 static unsigned long FindFidAccess(const FIDCHG_STATUS *cpu)
 {
@@ -141,8 +146,17 @@ static unsigned long FindFidAccess(const FIDCHG_STATUS *cpu)
 
     if (!FidchgIsK7(cpu))
         return FIDCHG_FID_NONE;
-    if (cpu->Cpuid8007Edx & 0x2)
-        return FIDCHG_FID_NATIVE;
+    if (cpu->Cpuid8007Edx & 0x2) {
+        __try {
+            (void)kc_rdmsr(MSR_FIDVID_STAT);
+            access = FIDCHG_FID_NATIVE;
+            g_NoMax = ((unsigned long)kc_rdmsr_debug(MSR_MOBILDEBUG) & MOBILDEBUG_NOMAX) != 0;
+        } __except (EXCEPTION_EXECUTE_HANDLER) {
+            g_NoMax = 0;    /* C001_0042 or C001_1014 is not there; access tells which */
+        }
+        if (access == FIDCHG_FID_NATIVE)
+            return access;
+    }
 
     __try {
         saved = (unsigned long)kc_rdmsr_debug(MSR_MOBILDEBUG);
@@ -157,6 +171,7 @@ static unsigned long FindFidAccess(const FIDCHG_STATUS *cpu)
     }
     if (written)
         kc_wrmsr_debug(MSR_MOBILDEBUG, saved);
+    g_NoMax = (access == FIDCHG_FID_DEBUG);
     return access;
 }
 
@@ -223,7 +238,7 @@ static void FillStatus(FIDCHG_STATUS *s)
     }
     s->Msr0042Lo   = (unsigned long)m;
     s->Msr0042Hi   = (unsigned long)(m >> 32);
-    s->MaxFid      = (g_FidAccess == FIDCHG_FID_DEBUG) ? FID_TOP : FIDVID_MAXFID(s->Msr0042Lo);
+    s->MaxFid      = g_NoMax ? FID_TOP : FIDVID_MAXFID(s->Msr0042Lo);
     s->UpperAddr   = (unsigned long)kc_rdmsr(MSR_UPPERADDR);
     s->SpecCycBase = (unsigned long)kc_rdmsr(MSR_SPECCYCBASE);
 

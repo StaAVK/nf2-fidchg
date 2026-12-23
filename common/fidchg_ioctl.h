@@ -52,7 +52,7 @@ static __inline int FidchgNbKnown(unsigned long venDev)
 
 /* How the driver gets to C001_0041 and C001_0042 (FIDCHG_STATUS.FidAccess). */
 #define FIDCHG_FID_NONE    0  /* no access: not a K7, or a locked one that does not open */
-#define FIDCHG_FID_NATIVE  1  /* the CPU has FID control */
+#define FIDCHG_FID_NATIVE  1  /* the CPU reports FID control and the MSRs are open */
 #define FIDCHG_FID_DEBUG   2  /* locked: opened through debug MSR C001_1014 for each access */
 
 /* How the driver reaches the arm page (FIDCHG_STATUS.ArmMode). */
