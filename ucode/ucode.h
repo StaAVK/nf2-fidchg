@@ -40,10 +40,12 @@ typedef struct _FIDCHG_UCODE {
 
 #include "k7_0680.h"
 #include "k7_0681.h"
+#include "k7_06A0.h"
 
 static const FIDCHG_UCODE *const kFidchgUcode[] = {
     &kUcode0680,
     &kUcode0681,
+    &kUcode06A0,
 };
 #define FIDCHG_UCODE_COUNT (sizeof(kFidchgUcode) / sizeof(kFidchgUcode[0]))
 
