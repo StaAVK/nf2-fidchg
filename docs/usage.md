@@ -50,8 +50,7 @@ Allowed : 5x 5.5x 6x 6.5x 7x ... 22x 23x 24x
 
 ### `fidchg set <multiplier>`
 
-Changes the multiplier. Accepts `7`, `7.5`, `7.5x` and similar. The core voltage does not change: a multiplier
-above the boot one may be unstable.
+Changes the multiplier. Accepts `7`, `7.5`, `7.5x` and similar.
 
 ```
 SGTC 2710 for FSB 100.2 MHz
